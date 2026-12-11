@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gym Pass">
+<meta name="theme-color" content="#111111">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="data:application/json,{%22name%22:%22Gym%20Pass%22,%22short_name%22:%22Gym%20Pass%22,%22display%22:%22standalone%22,%22background_color%22:%22%23111111%22,%22theme_color%22:%22%23111111%22,%22icons%22:[]}">
+<title>Gym Pass</title>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #111111;
+    --card: #1c1c1e;
+    --card2: #2c2c2e;
+    --accent: #30d158;
+    --accent2: #0a84ff;
+    --text: #ffffff;
+    --subtext: #aeaeb2;
+    --radius: 20px;
+  }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+    min-height: 100dvh;
+    overscroll-behavior: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    padding: env(safe-area-inset-top, 20px) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 20px) env(safe-area-inset-left, 0);
+  }
+
+  .app {
+    max-width: 430px;
+    margin: 0 auto;
+    padding: 16px 16px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 4px 0;
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  .header h1 span { color: var(--accent); }
+  .header-time {
+    font-size: 13px;
+    color: var(--subtext);
+    text-align: right;
+    line-height: 1.4;
+  }
+
+  /* ── Barcode Card ── */
+  .barcode-card {
+    background: #ffffff;
+    border-radius: var(--radius);
+    padding: 24px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 4px 30px rgba(0,0,0,0.5);
+  }
+  .barcode-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #666;
+  }
+  #barcode-svg {
+    width: 100%;
+    max-width: 340px;
+    height: auto;
+  }
+  .member-id {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    color: #111;
+  }
+  .fullscreen-btn {
+    margin-top: 4px;
+    background: #111;
+    color: #fff;
+    border: none;
+    border-radius: 50px;
+    padding: 10px 24px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.2s;
+  }
+  .fullscreen-btn:active { background: #333; }
+
+  /* ── Fullscreen overlay ── */
+  #fullscreen-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #ffffff;
+    z-index: 999;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 40px 20px;
+  }
+  #fullscreen-overlay.active { display: flex; }
+  #barcode-svg-full {
+    width: 100%;
+    max-width: 380px;
+    height: auto;
+  }
+  .fs-member-id {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 4px;
+    color: #111;
+  }
+  .fs-close {
+    position: absolute;
+    top: max(env(safe-area-inset-top, 16px), 16px);
+    right: 20px;
+    background: #111;
+    color: #fff;
+    border: none;
+    border-radius: 50px;
+    padding: 8px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* ── Quote Card ── */
+  .quote-card {
+    border-radius: var(--radius);
+    padding: 24px 20px;
+    position: relative;
+    overflow: hidden;
+    min-height: 160px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+  }
+  .quote-bg {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 40%, #0f3460 100%);
+    z-index: 0;
+  }
+  .quote-stars {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .star {
+    position: absolute;
+    width: 2px; height: 2px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 50%;
+  }
+  .quote-content { position: relative; z-index: 1; }
+  .quote-day-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.4);
+    margin-bottom: 10px;
+  }
+  .quote-text {
+    font-size: 17px;
+    font-weight: 700;
+    font-style: italic;
+    line-height: 1.45;
+    color: #fff;
+    text-shadow: 0 1px 8px rgba(0,0,0,0.4);
+  }
+  .quote-emoji {
+    font-size: 28px;
+    margin-bottom: 4px;
+  }
+  .quote-divider {
+    height: 2px;
+    width: 40px;
+    background: linear-gradient(90deg, #ffd700, #ff8c00);
+    border-radius: 2px;
+    position: relative; z-index: 1;
+  }
+  .quote-author {
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 500;
+    color: rgba(255,255,255,0.45);
+    position: relative; z-index: 1;
+  }
+
+  /* ── Streak Card ── */
+  .streak-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .streak-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .streak-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--subtext);
+    text-transform: uppercase;
+  }
+  .streak-stats {
+    display: flex;
+    gap: 16px;
+  }
+  .stat-box {
+    background: var(--card2);
+    border-radius: 14px;
+    padding: 12px 16px;
+    text-align: center;
+    flex: 1;
+  }
+  .stat-number {
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1;
+    background: linear-gradient(135deg, var(--accent), #34c759);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .stat-number.blue {
+    background: linear-gradient(135deg, var(--accent2), #5ac8fa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .stat-label {
+    font-size: 11px;
+    color: var(--subtext);
+    margin-top: 4px;
+    font-weight: 500;
+  }
+
+  /* ── Check-in button ── */
+  .checkin-btn {
+    width: 100%;
+    padding: 16px;
+    border-radius: 14px;
+    border: none;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .checkin-btn.ready {
+    background: linear-gradient(135deg, var(--accent), #34c759);
+    color: #000;
+  }
+  .checkin-btn.done {
+    background: var(--card2);
+    color: var(--subtext);
+  }
+  .checkin-btn:active { transform: scale(0.97); }
+
+  /* ── Calendar ── */
+  .calendar-section { }
+  .cal-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--subtext);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 12px;
+  }
+  .cal-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    margin-bottom: 6px;
+  }
+  .cal-wd {
+    text-align: center;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--subtext);
+    padding: 2px 0;
+  }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
+  .cal-empty { }
+  .cal-day {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    position: relative;
+  }
+  .cal-day.future { color: #3a3a3c; }
+  .cal-day.empty-day { color: #3a3a3c; background: #2c2c2e; }
+  .cal-day.checked { background: var(--accent); color: #000; }
+  .cal-day.today-ring {
+    box-shadow: 0 0 0 2px var(--accent2);
+    color: var(--text);
+  }
+  .cal-day.today-ring.empty-day { color: var(--text); }
+
+  /* ── Ripple animation ── */
+  @keyframes ripple {
+    0% { transform: scale(0); opacity: 0.6; }
+    100% { transform: scale(4); opacity: 0; }
+  }
+  .ripple-circle {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.3);
+    width: 40px; height: 40px;
+    animation: ripple 0.5s ease-out forwards;
+    pointer-events: none;
+  }
+
+  @keyframes pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+    100% { transform: scale(1); }
+  }
+  .pop { animation: pop 0.3s ease; }
+</style>
+</head>
+<body>
+
+<!-- Fullscreen barcode overlay -->
+<div id="fullscreen-overlay">
+  <button class="fs-close" onclick="closeFullscreen()">✕ Close</button>
+  <svg id="barcode-svg-full"></svg>
+  <div class="fs-member-id">1000001374</div>
+</div>
+
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>Gym <span>Pass</span></h1>
+    <div class="header-time" id="header-time"></div>
+  </div>
+
+  <!-- Barcode Card -->
+  <div class="barcode-card">
+    <div class="barcode-label">Member Barcode</div>
+    <svg id="barcode-svg"></svg>
+    <div class="member-id">1000001374</div>
+    <button class="fullscreen-btn" onclick="openFullscreen()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      Scan Mode
+    </button>
+  </div>
+
+  <!-- Quote Card -->
+  <div class="quote-card">
+    <div class="quote-bg"></div>
+    <div class="quote-stars" id="stars"></div>
+    <div class="quote-content">
+      <div class="quote-day-label">Today's Motivation</div>
+      <div class="quote-emoji" id="quote-emoji"></div>
+      <div class="quote-text" id="quote-text"></div>
+      <div class="quote-divider"></div>
+      <div class="quote-author" id="quote-author"></div>
+    </div>
+  </div>
+
+  <!-- Streak Card -->
+  <div class="streak-card">
+    <div class="streak-header">
+      <div class="streak-title">Workout Tracker</div>
+    </div>
+
+    <div class="streak-stats">
+      <div class="stat-box">
+        <div class="stat-number" id="streak-count">0</div>
+        <div class="stat-label">🔥 Day Streak</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-number blue" id="month-count">0</div>
+        <div class="stat-label">📅 This Month</div>
+      </div>
+    </div>
+
+    <button class="checkin-btn ready" id="checkin-btn" onclick="checkIn(event)">
+      💪 I Worked Out Today
+    </button>
+
+    <div class="calendar-section">
+      <div class="cal-title" id="cal-title"></div>
+      <div class="cal-weekdays">
+        <div class="cal-wd">S</div><div class="cal-wd">M</div><div class="cal-wd">T</div>
+        <div class="cal-wd">W</div><div class="cal-wd">T</div><div class="cal-wd">F</div>
+        <div class="cal-wd">S</div>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Quotes ──
+const QUOTES = [
+  { text: "If you can dream it, you can achieve it — so dream of abs.", author: "The Gym Wall", emoji: "🦅" },
+  { text: "Shoot for the moon. Even if you miss, you'll land among the stars — and stars have great quads.", author: "Inspirational Poster, 1994", emoji: "🌙" },
+  { text: "Hang in there! The only bad workout is the one that didn't happen.", author: "Cat on a Branch", emoji: "🐱" },
+  { text: "Eagles don't skip leg day. Neither should you.", author: "The Bald Eagle", emoji: "🦅" },
+  { text: "Coming together is a beginning. Staying together is progress. Lifting together is gainz.", author: "Henry Ford (Gym Edition)", emoji: "🤝" },
+  { text: "You didn't come this far to only come this far. You came here to deadlift.", author: "Unknown Legend", emoji: "🏋️" },
+  { text: "When geese fly in a V formation, they share the load. Also, they never skip cardio.", author: "Nature Documentary", emoji: "🪶" },
+  { text: "The mountain doesn't care how tired you are. But your PR board does.", author: "Summit Wisdom", emoji: "⛰️" },
+  { text: "Pain is just weakness leaving the body in a very loud, sweaty way.", author: "The Locker Room", emoji: "💦" },
+  { text: "Be the change you wish to see in the world. Start with your biceps.", author: "Mahatma Gains", emoji: "💪" },
+  { text: "Fall seven times, stand up eight — especially on those last reps.", author: "Japanese Proverb (Gym Mix)", emoji: "🎌" },
+  { text: "The secret ingredient is always more reps.", author: "Your Future Self", emoji: "🔑" },
+  { text: "A smooth sea never made a skilled sailor. A smooth bench never made a strong chest.", author: "Nautical Bro", emoji: "⚓" },
+  { text: "Whether you think you can or think you can't — either way you still have to do cardio.", author: "Henry Fordio", emoji: "🏃" },
+  { text: "Champions are made from something deep inside — called pre-workout.", author: "The Supplement Shelf", emoji: "🏆" },
+  { text: "Stars are only visible in darkness. Your gains are only visible in the mirror after dark.", author: "Late Night Lifter", emoji: "⭐" },
+  { text: "Do not pray for an easy life. Pray for the strength to have a harder workout.", author: "Bruce Lee (Adapted)", emoji: "🙏" },
+  { text: "Every mile begins with a single step. Every PR begins with a proper warm-up.", author: "The Foam Roller", emoji: "🛤️" },
+  { text: "You are braver than you believe, stronger than you seem — especially on chest day.", author: "Winnie the Swole", emoji: "🍯" },
+  { text: "The only way out is through. Specifically, through the squat rack.", author: "Robert Frost (Remix)", emoji: "🚶" },
+  { text: "Believe you can and you're halfway there. The other half is leg press.", author: "Teddy Roosevswole", emoji: "🦁" },
+  { text: "It always seems impossible until it's done. Like that last set of burpees.", author: "Nelson Mandela Fit", emoji: "✊" },
+  { text: "Life is 10% what happens to you and 90% how many sets you do about it.", author: "Charles Swinglow", emoji: "📊" },
+  { text: "The early bird catches the worm — and the squat rack before it gets busy.", author: "5am Club Member", emoji: "🐦" },
+  { text: "In the middle of every difficulty lies an opportunity to add five more pounds.", author: "Albert Gainstein", emoji: "🔭" },
+  { text: "Thousands of candles can be lit from a single candle. Also, spot me on this one.", author: "Buddha (Gym Edition)", emoji: "🕯️" },
+  { text: "Your body can stand almost anything. It's your mind you need to convince — and your hamstrings.", author: "The Stretch Mat", emoji: "🧘" },
+  { text: "Success is not final, failure is not fatal: it is the courage to continue that counts. Also hydration.", author: "Winston Churchswole", emoji: "🎖️" },
+  { text: "Two roads diverged in a wood, and I took the one with more box jumps.", author: "Robert Frost (Fit)", emoji: "🌲" },
+  { text: "You were given this life because you are strong enough to lift it.", author: "The Motivational Universe", emoji: "🌌" },
+  { text: "Not all those who wander are lost. Some are just looking for the pull-up bar.", author: "J.R.R. Tolkgains", emoji: "🧙" },
+  { text: "With great power comes great responsibility — and great DOMS.", author: "Uncle Ben's Protein", emoji: "🕷️" },
+];
+
+// ── Daily quote (deterministic by day of year) ──
+function getDayOfYear() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 0);
+  return Math.floor((now - start) / 86400000);
+}
+function loadQuote() {
+  const q = QUOTES[getDayOfYear() % QUOTES.length];
+  document.getElementById('quote-emoji').textContent = q.emoji;
+  document.getElementById('quote-text').textContent = `"${q.text}"`;
+  document.getElementById('quote-author').textContent = `— ${q.author}`;
+}
+
+// ── Stars background ──
+function createStars() {
+  const c = document.getElementById('stars');
+  for (let i = 0; i < 30; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top = Math.random() * 100 + '%';
+    s.style.opacity = (Math.random() * 0.5 + 0.1).toFixed(2);
+    s.style.width = s.style.height = (Math.random() * 2 + 1) + 'px';
+    c.appendChild(s);
+  }
+}
+
+// ── Header time ──
+function updateTime() {
+  const now = new Date();
+  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const h = now.getHours(), m = now.getMinutes().toString().padStart(2,'0');
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const h12 = (h % 12) || 12;
+  document.getElementById('header-time').innerHTML =
+    `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}<br>${h12}:${m} ${ampm}`;
+}
+
+// ── Barcode ──
+function renderBarcode(svgId, opts = {}) {
+  const el = document.getElementById(svgId);
+  if (!el) return;
+  if (typeof JsBarcode === 'undefined') {
+    // Fallback: show error state inside the card
+    el.parentElement.insertAdjacentHTML('beforeend',
+      '<p style="color:#c00;font-size:13px;text-align:center;margin-top:8px;">⚠️ Barcode library failed to load.<br>Check your connection and reload.</p>');
+    return;
+  }
+  try {
+    JsBarcode(`#${svgId}`, '1000001374', {
+      format: 'CODE128',
+      lineColor: '#000000',
+      background: '#ffffff',
+      width: opts.width || 2.8,
+      height: opts.height || 90,
+      displayValue: false,
+      margin: 10,
+    });
+  } catch(err) {
+    el.parentElement.insertAdjacentHTML('beforeend',
+      `<p style="color:#c00;font-size:13px;text-align:center;margin-top:8px;">⚠️ Barcode error: ${err.message}</p>`);
+  }
+}
+
+// ── Fullscreen ──
+function openFullscreen() {
+  document.getElementById('fullscreen-overlay').classList.add('active');
+  // Small delay ensures overlay is visible before rendering into it
+  setTimeout(() => renderBarcode('barcode-svg-full', { width: 3.2, height: 120 }), 50);
+  if (screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('portrait').catch(() => {});
+  }
+  // Attempt brightness hint via wake lock
+  if ('wakeLock' in navigator) {
+    navigator.wakeLock.request('screen').catch(() => {});
+  }
+}
+function closeFullscreen() {
+  document.getElementById('fullscreen-overlay').classList.remove('active');
+}
+
+// ── localStorage helpers ──
+const STORE_KEY = 'gympass_checkins';
+function getCheckins() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; }
+}
+function saveCheckins(arr) {
+  localStorage.setItem(STORE_KEY, JSON.stringify(arr));
+}
+function todayStr() {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+}
+
+// ── Streak calc ──
+function calcStreak(checkins) {
+  if (!checkins.length) return 0;
+  const sorted = [...new Set(checkins)].sort().reverse();
+  const today = todayStr();
+  const yesterday = dateOffset(-1);
+  if (sorted[0] !== today && sorted[0] !== yesterday) return 0;
+  let streak = 0, prev = sorted[0];
+  for (const d of sorted) {
+    const diff = (new Date(prev) - new Date(d)) / 86400000;
+    if (diff === 0 || diff === 1) { streak++; prev = d; }
+    else break;
+  }
+  return streak;
+}
+function dateOffset(days) {
+  const d = new Date(); d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function monthCheckins(checkins) {
+  const n = new Date();
+  const prefix = `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;
+  return checkins.filter(d => d.startsWith(prefix));
+}
+
+// ── Check-in ──
+function checkIn(e) {
+  const btn = document.getElementById('checkin-btn');
+  if (btn.classList.contains('done')) return;
+  const checkins = getCheckins();
+  const today = todayStr();
+  if (!checkins.includes(today)) {
+    checkins.push(today);
+    saveCheckins(checkins);
+  }
+  // Ripple
+  const r = document.createElement('div');
+  r.className = 'ripple-circle';
+  r.style.left = (e.offsetX - 20) + 'px';
+  r.style.top = (e.offsetY - 20) + 'px';
+  btn.appendChild(r);
+  setTimeout(() => r.remove(), 600);
+
+  btn.classList.add('pop');
+  setTimeout(() => btn.classList.remove('pop'), 300);
+  updateTracker();
+}
+
+// ── Update UI ──
+function updateTracker() {
+  const checkins = getCheckins();
+  const today = todayStr();
+  const alreadyDone = checkins.includes(today);
+  const btn = document.getElementById('checkin-btn');
+  if (alreadyDone) {
+    btn.textContent = '✅ Checked In Today';
+    btn.classList.remove('ready');
+    btn.classList.add('done');
+  } else {
+    btn.textContent = '💪 I Worked Out Today';
+    btn.classList.remove('done');
+    btn.classList.add('ready');
+  }
+  document.getElementById('streak-count').textContent = calcStreak(checkins);
+  document.getElementById('month-count').textContent = monthCheckins(checkins).length;
+  renderCalendar(checkins);
+}
+
+// ── Calendar ──
+function renderCalendar(checkins) {
+  const now = new Date();
+  const year = now.getFullYear(), month = now.getMonth();
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('cal-title').textContent = `${months[month]} ${year}`;
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const todayDate = now.getDate();
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+
+  const checkinSet = new Set(checkins);
+
+  // Empty cells
+  for (let i = 0; i < firstDay; i++) {
+    const el = document.createElement('div');
+    el.className = 'cal-day cal-empty';
+    grid.appendChild(el);
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const el = document.createElement('div');
+    el.className = 'cal-day';
+    el.textContent = d;
+    const isToday = d === todayDate;
+    const isFuture = d > todayDate;
+    const isChecked = checkinSet.has(dateStr);
+    if (isChecked) el.classList.add('checked');
+    else if (isFuture) el.classList.add('future');
+    else el.classList.add('empty-day');
+    if (isToday) el.classList.add('today-ring');
+    grid.appendChild(el);
+  }
+}
+
+// ── Init ──
+window.addEventListener('DOMContentLoaded', () => {
+  renderBarcode('barcode-svg');
+  loadQuote();
+  createStars();
+  updateTime();
+  setInterval(updateTime, 30000);
+  updateTracker();
+});
+</script>
+</body>
+</html>
